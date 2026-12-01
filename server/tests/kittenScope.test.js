@@ -6,7 +6,7 @@ import {
   mergeKittenWhere,
   scopesToOwnCats,
 } from '../src/utils/kittenScope.js';
-import { buildPublicAvailableKittenWhereClause } from '../src/utils/publishTargets.js';
+import { buildPublicAvailableKittenWhereClause, shouldDefaultListOnWebsite } from '../src/utils/publishTargets.js';
 
 describe('Own Cats scope', () => {
   it('admins stay unscoped and Own Cats users filter by createdByUserId', () => {
@@ -42,5 +42,16 @@ describe('website listing toggle', () => {
     assert.equal(where.isActive, true);
     assert.deepEqual(where.status.notIn, ['In Socialization', 'Adopted', 'Transferred', 'Deceased', 'Released']);
     assert.equal(where.status.in, undefined);
+  });
+
+  it('defaults website listing only for available and in-foster cats', () => {
+    assert.equal(shouldDefaultListOnWebsite('Available for Adoption'), true);
+    assert.equal(shouldDefaultListOnWebsite('In Foster Care'), true);
+    assert.equal(shouldDefaultListOnWebsite('Medical Hold'), false);
+    assert.equal(shouldDefaultListOnWebsite('In Socialization'), false);
+    assert.equal(shouldDefaultListOnWebsite('Adopted'), false);
+    assert.equal(shouldDefaultListOnWebsite('Deceased'), false);
+    assert.equal(shouldDefaultListOnWebsite('Transferred'), false);
+    assert.equal(shouldDefaultListOnWebsite('Released'), false);
   });
 });

@@ -7,7 +7,6 @@ import { fetchApplyStatus, submitApplication } from '../services/publicApi';
 import { CheckCircle2, ImagePlus, Send, X } from 'lucide-react';
 
 const OWN_OR_RENT_OPTIONS = ['', 'Own', 'Rent'];
-const NEVER_OUTSIDE = 'No, never';
 const FOSTER_EXPERIENCE_OPTIONS = [
   '',
   'None (first-time foster)',
@@ -168,15 +167,13 @@ function ApplicationForm({
     ifMovePlan: '',
     hasCurrentPets: '',
     currentPetDetails: '',
-    currentCatsOutside: [],
-    currentCatsDeclawed: '',
     vetContact: '',
     hadPastPets: '',
     pastPetsDetails: '',
     lastVetVisit: '',
     vetContactConsent: false,
-    newCatOutside: [],
-    considerDeclawing: '',
+    indoorOutdoor: '',
+    declawing: '',
     litterBoxPlan: '',
     scratchingPlan: '',
     otherPetsConflictPlan: '',
@@ -257,20 +254,6 @@ function ApplicationForm({
     });
   }
 
-  function toggleOutdoor(name, option, checked) {
-    setForm((prev) => {
-      const current = Array.isArray(prev[name]) ? prev[name] : [];
-      if (option === NEVER_OUTSIDE) {
-        return { ...prev, [name]: checked ? [NEVER_OUTSIDE] : [] };
-      }
-      const withoutNever = current.filter((item) => item !== NEVER_OUTSIDE);
-      const next = checked
-        ? (withoutNever.includes(option) ? withoutNever : [...withoutNever, option])
-        : withoutNever.filter((item) => item !== option);
-      return { ...prev, [name]: next };
-    });
-  }
-
   function handleChange(e) {
     const { name, value, type, checked } = e.target;
     if (type === 'checkbox' && MULTI_SELECT_FIELDS.has(name)) {
@@ -343,26 +326,30 @@ function ApplicationForm({
       setSubmitting(false);
       return;
     }
-    // CR-93: Foster applications require 1–3 home photos.
-    if (applicationType === 'Foster' && allowPhotoUpload && photoFiles.length < 1) {
-      setError(`Please attach at least 1 photo of your home/foster space (up to ${maxPhotos}) to submit.`);
+    // Home photos are required for foster and adoption when the page enables uploads.
+    if (allowPhotoUpload && photoFiles.length < 1) {
+      setError(`Please attach at least 1 photo of your home (up to ${maxPhotos}) to submit.`);
       setSubmitting(false);
       return;
     }
     if (applicationType === 'Adoption') {
-      if (form.hasCurrentPets === 'Yes' && form.currentCatsOutside.length === 0) {
-        setError('Please answer whether your current cats go outside.');
+      if (!form.indoorOutdoor) {
+        setError('Please answer whether your cats are allowed outdoors.');
         setSubmitting(false);
         return;
       }
-      if (form.newCatOutside.length === 0) {
-        setError('Please answer whether your new cat will go outside.');
+      if (!form.declawing) {
+        setError('Please answer the declawing question.');
+        setSubmitting(false);
+        return;
+      }
+      if (!form.vetContact.trim()) {
+        setError('Please enter your vet or clinic name and phone number.');
         setSubmitting(false);
         return;
       }
     }
     try {
-      const showVet = form.hasCurrentPets === 'Yes' || form.hadPastPets === 'Yes';
       const includesNotListed = (form.selectedCatIds || []).includes(NOT_LISTED);
       const statusKitten = applyStatus?.kitten;
       const lockedName = statusKitten && String(statusKitten.id) === String(form.lockedCatId)
@@ -402,15 +389,14 @@ function ApplicationForm({
           ifMovePlan: form.ifMovePlan,
           hasCurrentPets: form.hasCurrentPets,
           currentPetDetails: form.hasCurrentPets === 'Yes' ? form.currentPetDetails.trim() : '',
-          currentCatsOutside: form.hasCurrentPets === 'Yes' ? form.currentCatsOutside : [],
-          currentCatsDeclawed: form.hasCurrentPets === 'Yes' ? form.currentCatsDeclawed : '',
           lastVetVisit: form.hasCurrentPets === 'Yes' ? form.lastVetVisit : '',
           hadPastPets: form.hadPastPets,
           pastPetsDetails: form.hadPastPets === 'Yes' ? form.pastPetsDetails.trim() : '',
-          vetContact: showVet ? form.vetContact.trim() : '',
-          vetContactConsent: showVet ? Boolean(form.vetContactConsent) : undefined,
-          newCatOutside: form.newCatOutside,
-          considerDeclawing: form.considerDeclawing,
+          currentPets: form.currentPets,
+          vetContact: form.vetContact.trim(),
+          vetContactConsent: Boolean(form.vetContactConsent),
+          indoorOutdoor: form.indoorOutdoor,
+          declawing: form.declawing,
           litterBoxPlan: form.litterBoxPlan,
           scratchingPlan: form.scratchingPlan,
           otherPetsConflictPlan: form.otherPetsConflictPlan,
@@ -574,11 +560,39 @@ function ApplicationForm({
             <AdoptionApplicationFields
               form={form}
               onChange={handleChange}
-              onToggleOutdoor={toggleOutdoor}
               onToggleCat={toggleCat}
               availableKittens={adoptionKittens}
               lockedKitten={Boolean(form.lockedCatId)}
             />
+
+            <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand/10 text-brand text-xs">7</span>
+              Current Pets
+            </h3>
+            <div className="mb-10 rounded-2xl border border-slate-100 bg-slate-50 p-6">
+              <HouseholdPetsSection
+                pets={form.currentPets}
+                onChange={(currentPets) => setForm((prev) => ({ ...prev, currentPets }))}
+              />
+            </div>
+
+            <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand/10 text-brand text-xs">8</span>
+              Additional Information
+            </h3>
+            <div className="mb-10">
+              <label className="block">
+                <span className="mb-2 block text-sm font-semibold text-slate-800">Message (Optional)</span>
+                <textarea
+                  name="message"
+                  value={form.message}
+                  onChange={handleChange}
+                  rows={5}
+                  placeholder="Anything else we should know?"
+                  className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm focus:border-brand focus:ring-brand"
+                />
+              </label>
+            </div>
           </>
         )}
 
@@ -890,7 +904,9 @@ function ApplicationForm({
         {allowPhotoUpload && (
           <>
             <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand/10 text-brand text-xs">5</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand/10 text-brand text-xs">
+                {applicationType === 'Adoption' ? '9' : '5'}
+              </span>
               Home Photos
             </h3>
             <div className="mb-10 rounded-2xl border-2 border-dashed border-brand/30 bg-brand/5 p-4 sm:p-6">
@@ -900,7 +916,9 @@ function ApplicationForm({
                     Home photos <span className="font-medium text-red-600">(required, 1–{maxPhotos})</span>
                   </p>
                   <p className="mt-1 text-sm text-slate-600">
-                    JPG, PNG, or HEIC — foster space, supplies, or a safe room. Please attach at least 1 photo (up to {maxPhotos}) to submit.
+                    {applicationType === 'Adoption'
+                      ? `JPG, PNG, or HEIC — your home or the space the cat will live in. Please attach at least 1 photo (up to ${maxPhotos}) to submit.`
+                      : `JPG, PNG, or HEIC — foster space, supplies, or a safe room. Please attach at least 1 photo (up to ${maxPhotos}) to submit.`}
                   </p>
                 </div>
                 <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-dark sm:w-auto">

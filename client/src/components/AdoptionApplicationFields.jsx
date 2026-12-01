@@ -1,29 +1,37 @@
 const NOT_LISTED = '__not_listed__';
 
-const BONDED_PAIR_OPTIONS = ['Yes', 'No', 'Maybe'];
+const BONDED_PAIR_OPTIONS = ['Yes', 'No'];
 const YES_NO = ['Yes', 'No'];
 const HOURS_ALONE = ['Under 4 hrs', '4 to 8 hrs', '8 to 10 hrs', '10+ hrs'];
 const HOME_TYPES = ['House', 'Apartment', 'Condo or townhouse', 'Mobile home', 'Other'];
 const RENT_OWN = ['Rent', 'Own', 'Live with family'];
 const LEASE_ALLOWS = ['Yes', 'No', 'Checking'];
 const LAST_VET = ['Within 12 months', '1 to 2 years ago', 'More than 2 years ago', 'Never'];
-const DECLAW_NEW = ['Yes', 'No', 'Not sure'];
-const OUTDOOR_OPTIONS = [
-  'On a leash or harness',
-  'In a catio',
-  'In a yard with a cat fence',
-  'Outside unsupervised',
-  'No, never',
+const INDOOR_OUTDOOR_OPTIONS = [
+  'Yes, my cats are allowed outdoors on a leash/harness',
+  'Yes, my cats are allowed outdoors I have a cat fence',
+  'Yes, my cats are allowed outside in a catio',
+  'No, my cats are never allowed outside.',
+];
+const DECLAW_OPTIONS = [
+  'Yes, my cats are declawed.',
+  'Yes, I would consider declawing my cat.',
+  'No, I would not declaw my cat.',
 ];
 
 const inputClass = 'w-full rounded-lg border border-slate-300 px-4 py-3 text-sm focus:border-brand focus:ring-brand';
 const labelClass = 'mb-2 block text-sm font-semibold text-slate-800';
 
-function RadioRow({ name, value, options, onChange, required }) {
+function RadioRow({ name, value, options, onChange, required, stacked = false }) {
   return (
-    <div className="flex flex-wrap gap-4">
+    <div className={stacked ? 'grid grid-cols-1 gap-2' : 'flex flex-wrap gap-4'}>
       {options.map((option) => (
-        <label key={option} className="inline-flex items-center gap-2 text-sm text-slate-800">
+        <label
+          key={option}
+          className={stacked
+            ? 'flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800'
+            : 'inline-flex items-center gap-2 text-sm text-slate-800'}
+        >
           <input
             type="radio"
             name={name}
@@ -31,24 +39,7 @@ function RadioRow({ name, value, options, onChange, required }) {
             checked={value === option}
             onChange={onChange}
             required={required}
-          />
-          {option}
-        </label>
-      ))}
-    </div>
-  );
-}
-
-function OutdoorCheckboxes({ name, selected, onToggle }) {
-  const values = Array.isArray(selected) ? selected : [];
-  return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      {OUTDOOR_OPTIONS.map((option) => (
-        <label key={option} className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
-          <input
-            type="checkbox"
-            checked={values.includes(option)}
-            onChange={(e) => onToggle(name, option, e.target.checked)}
+            className={stacked ? 'mt-1' : undefined}
           />
           <span>{option}</span>
         </label>
@@ -69,7 +60,6 @@ function SectionTitle({ n, children }) {
 function AdoptionApplicationFields({
   form,
   onChange,
-  onToggleOutdoor,
   onToggleCat,
   availableKittens,
   lockedKitten,
@@ -79,7 +69,6 @@ function AdoptionApplicationFields({
   const renting = form.ownOrRent === 'Rent';
   const hasPets = form.hasCurrentPets === 'Yes';
   const hadPastPets = form.hadPastPets === 'Yes';
-  const showVet = hasPets || hadPastPets;
 
   return (
     <>
@@ -225,14 +214,6 @@ function AdoptionApplicationFields({
               <span className={labelClass}>List each pet: species, age, sex, spayed or neutered, vaccines current *</span>
               <textarea name="currentPetDetails" value={form.currentPetDetails} onChange={onChange} required rows={4} className={inputClass} />
             </label>
-            <fieldset>
-              <legend className={labelClass}>Do your current cats go outside? *</legend>
-              <OutdoorCheckboxes name="currentCatsOutside" selected={form.currentCatsOutside} onToggle={onToggleOutdoor} />
-            </fieldset>
-            <fieldset>
-              <legend className={labelClass}>Are any of your current cats declawed? *</legend>
-              <RadioRow name="currentCatsDeclawed" value={form.currentCatsDeclawed} options={YES_NO} onChange={onChange} required />
-            </fieldset>
             <label className="block">
               <span className={labelClass}>When did your pets last see a vet for an exam or vaccines? *</span>
               <select name="lastVetVisit" value={form.lastVetVisit} onChange={onChange} required className={`${inputClass} bg-white`}>
@@ -254,37 +235,33 @@ function AdoptionApplicationFields({
             <textarea name="pastPetsDetails" value={form.pastPetsDetails} onChange={onChange} required rows={4} className={inputClass} />
           </label>
         )}
-        {showVet && (
-          <>
-            <label className="block">
-              <span className={labelClass}>Vet or clinic name and phone *</span>
-              <input name="vetContact" value={form.vetContact} onChange={onChange} required className={inputClass} />
-            </label>
-            <label className="flex items-start gap-2 text-sm text-slate-800">
-              <input
-                type="checkbox"
-                name="vetContactConsent"
-                checked={Boolean(form.vetContactConsent)}
-                onChange={(e) => onChange({ target: { name: 'vetContactConsent', value: e.target.checked } })}
-                required
-                className="mt-1"
-              />
-              <span>We may contact your vet to confirm your pets&apos; records *</span>
-            </label>
-          </>
-        )}
       </div>
 
       <SectionTitle n={6}>Care and commitment</SectionTitle>
       <div className="mb-10 grid grid-cols-1 gap-6">
         <fieldset>
-          <legend className={labelClass}>Will your new cat go outside? *</legend>
-          <OutdoorCheckboxes name="newCatOutside" selected={form.newCatOutside} onToggle={onToggleOutdoor} />
+          <legend className={labelClass}>Are your cats allowed outdoors? *</legend>
+          <RadioRow name="indoorOutdoor" value={form.indoorOutdoor} options={INDOOR_OUTDOOR_OPTIONS} onChange={onChange} required stacked />
         </fieldset>
         <fieldset>
-          <legend className={labelClass}>Would you consider declawing your new cat? *</legend>
-          <RadioRow name="considerDeclawing" value={form.considerDeclawing} options={DECLAW_NEW} onChange={onChange} required />
+          <legend className={labelClass}>Declawing *</legend>
+          <RadioRow name="declawing" value={form.declawing} options={DECLAW_OPTIONS} onChange={onChange} required stacked />
         </fieldset>
+        <label className="block">
+          <span className={labelClass}>Vet/clinic name and phone number *</span>
+          <input name="vetContact" value={form.vetContact} onChange={onChange} required className={inputClass} />
+        </label>
+        <label className="flex items-start gap-2 text-sm text-slate-800">
+          <input
+            type="checkbox"
+            name="vetContactConsent"
+            checked={Boolean(form.vetContactConsent)}
+            onChange={(e) => onChange({ target: { name: 'vetContactConsent', value: e.target.checked } })}
+            required
+            className="mt-1"
+          />
+          <span>We may contact your vet to confirm your pets&apos; records *</span>
+        </label>
         <p className={labelClass}>What would you do if your cat:</p>
         <label className="block">
           <span className={labelClass}>(a) stopped using the litter box *</span>
@@ -325,14 +302,10 @@ function AdoptionApplicationFields({
             ))}
           </div>
         </fieldset>
-        <label className="block">
-          <span className={labelClass}>Anything else you want us to know?</span>
-          <textarea name="message" value={form.message} onChange={onChange} rows={4} className={inputClass} />
-        </label>
       </div>
     </>
   );
 }
 
-export { NOT_LISTED, OUTDOOR_OPTIONS };
+export { NOT_LISTED };
 export default AdoptionApplicationFields;

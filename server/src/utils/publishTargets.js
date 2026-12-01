@@ -9,6 +9,13 @@ export function targetsIncludeWebsite(targets) {
   return normalizePublishTargets(targets).includes('WEBSITE');
 }
 
+/** Statuses that belong on the public site. Terminal and hold statuses stay off. */
+export const PUBLIC_LISTING_STATUSES = ['Available for Adoption', 'In Foster Care'];
+
+export function shouldDefaultListOnWebsite(status) {
+  return PUBLIC_LISTING_STATUSES.includes(status);
+}
+
 export function buildPublicWebsiteWhereClause() {
   return {
     isListedOnWebsite: true,

@@ -5,7 +5,7 @@ import {
   TERMINAL_KITTEN_STATUSES,
   updateKittenSchema,
 } from '../validations/kittenValidation.js';
-import { normalizePublishTargets } from '../utils/publishTargets.js';
+import { normalizePublishTargets, shouldDefaultListOnWebsite } from '../utils/publishTargets.js';
 import { isUnknownPublishTargetsError, withLegacyWebsiteFlag } from '../utils/prismaPublishTargets.js';
 import {
   kittenListSelect,
@@ -276,6 +276,7 @@ export async function createKitten(req, res, next) {
           okWithCats: okWithCats ?? null,
           okWithKids: okWithKids ?? null,
           createdByUserId: req.user?.id ?? null,
+          isListedOnWebsite: shouldDefaultListOnWebsite(status),
         },
         include: kittenIncludes,
       });
@@ -446,6 +447,18 @@ export async function updateKitten(req, res, next) {
     // terminal (or the client explicitly sent a status in this same request).
     if (fosterChanged && nextFosterId != null && !keepTerminalStatus && body.status === undefined) {
       data.status = 'In Foster Care';
+    }
+
+    // New Available / In Foster cats show on /available without a separate toggle.
+    // An explicit Show on website value in this request always wins. Adopted,
+    // deceased, transferred, released, socialization, and medical hold are not listed.
+    const listingStatus = data.status ?? existing.status;
+    if (
+      body.isListedOnWebsite === undefined
+      && shouldDefaultListOnWebsite(listingStatus)
+      && !shouldDefaultListOnWebsite(existing.status)
+    ) {
+      data.isListedOnWebsite = true;
     }
 
     let kitten;

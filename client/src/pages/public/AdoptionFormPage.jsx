@@ -66,7 +66,7 @@ function AdoptionFormPage() {
       </div>
       
       <div className="-mt-8 relative z-20">
-        <ApplicationForm defaultType="Adoption" lockType availableKittens={availableKittens} />
+        <ApplicationForm defaultType="Adoption" lockType allowPhotoUpload maxPhotos={3} availableKittens={availableKittens} />
       </div>
     </div>
   );
