@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
+  createMyKittenWeight,
   getMyKittenDocuments,
+  getMyKittenWeights,
   getMyPlacements,
   getMyProfile,
   updateMyProfile,
@@ -21,5 +23,7 @@ router.patch('/me', updateMyProfile);
 router.get('/placements', getMyPlacements);
 router.get('/kittens/:kittenId/documents', getMyKittenDocuments);
 router.post('/kittens/:kittenId/documents', upload.single('file'), uploadMyKittenDocument);
+router.get('/kittens/:kittenId/weights', getMyKittenWeights);
+router.post('/kittens/:kittenId/weights', createMyKittenWeight);
 
 export default router;

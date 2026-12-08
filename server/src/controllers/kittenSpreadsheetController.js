@@ -4,6 +4,7 @@ import { formatZodError, KITTEN_STATUSES, updateKittenSchema } from '../validati
 import { parsePacificDateOnly } from '../utils/pacificDate.js';
 import { enqueueSyndication } from '../services/syndicationService.js';
 import { invalidateCacheByPrefix } from '../utils/responseCache.js';
+import { listingUpdateForStatusChange } from '../utils/publishTargets.js';
 
 const LIST_SELECT = {
   id: true,
@@ -107,7 +108,7 @@ export async function patchSpreadsheetCell(req, res, next) {
 
     const existing = await prisma.kitten.findFirst({
       where: mergeKittenWhere({ id }, kittenOwnerWhere(req)),
-      select: { id: true },
+      select: { id: true, status: true },
     });
     if (!existing) return res.status(404).json({ error: 'Kitten not found' });
 
@@ -158,7 +159,10 @@ export async function patchSpreadsheetCell(req, res, next) {
           error.status = 400;
           throw error;
         }
-        await tx.kitten.update({ where: { id }, data: parsed.data });
+        const listing = field === 'status'
+          ? listingUpdateForStatusChange(existing.status, parsed.data.status)
+          : {};
+        await tx.kitten.update({ where: { id }, data: { ...parsed.data, ...listing } });
       }
 
       await enqueueSyndication('kitten.changed', id, tx);

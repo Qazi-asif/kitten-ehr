@@ -18,6 +18,7 @@ import { resolveContractKittenName } from '../../utils/contractAudit';
 import { getApplicationSummary, resolveKittenOfInterest } from '../../utils/applicationFormData';
 import { toPacificDateString, formatPacificDisplay } from '../../utils/pacificDate';
 import { useAuth } from '../../context/AuthContext';
+import FosterUpdatesPanel from '../../components/admin/FosterUpdatesPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const STAT_CARDS = [
@@ -303,6 +304,8 @@ function DashboardPage() {
           </div>
         ))}
       </div>
+
+      <FosterUpdatesPanel />
 
       {/* Middle: Donut | Reminders | Calendar */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">

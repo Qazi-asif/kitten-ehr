@@ -12,6 +12,7 @@ const PortalSetPasswordPage = lazy(() => import('./pages/portal/PortalSetPasswor
 const PortalHomePage = lazy(() => import('./pages/portal/PortalHomePage'));
 const PortalPlacementsPage = lazy(() => import('./pages/portal/PortalPlacementsPage'));
 const PortalDocumentsPage = lazy(() => import('./pages/portal/PortalDocumentsPage'));
+const PortalWeightsPage = lazy(() => import('./pages/portal/PortalWeightsPage'));
 const PortalProfilePage = lazy(() => import('./pages/portal/PortalProfilePage'));
 
 const FosterDetailPage = lazy(() => import('./pages/FosterDetailPage'));
@@ -73,6 +74,7 @@ function App() {
               <Route path="/portal" element={<PortalHomePage />} />
               <Route path="/portal/placements" element={<PortalPlacementsPage />} />
               <Route path="/portal/documents" element={<PortalDocumentsPage />} />
+              <Route path="/portal/weights" element={<PortalWeightsPage />} />
               <Route path="/portal/profile" element={<PortalProfilePage />} />
             </Route>
 

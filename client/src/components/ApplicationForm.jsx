@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import HouseholdPetsSection from './HouseholdPetsSection';
-import AdoptionApplicationFields, { NOT_LISTED } from './AdoptionApplicationFields';
+import AdoptionApplicationFields, { NOT_LISTED, NO_CATS_NOW } from './AdoptionApplicationFields';
 import PhoneInput from './PhoneInput';
 import { fetchApplyStatus, submitApplication } from '../services/publicApi';
+import { MAX_UPLOAD_BYTES, prepareImageForUpload } from '../utils/prepareImage';
 import { CheckCircle2, ImagePlus, Send, X } from 'lucide-react';
 
 const OWN_OR_RENT_OPTIONS = ['', 'Own', 'Rent'];
@@ -138,6 +139,7 @@ function ApplicationForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [photoFiles, setPhotoFiles] = useState([]);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
   const [photoPreviews, setPhotoPreviews] = useState([]);
   const [applyStatus, setApplyStatus] = useState(null);
   const [form, setForm] = useState({
@@ -166,13 +168,13 @@ function ApplicationForm({
     leaseAllowsCats: '',
     ifMovePlan: '',
     hasCurrentPets: '',
-    currentPetDetails: '',
     vetContact: '',
     hadPastPets: '',
     pastPetsDetails: '',
     lastVetVisit: '',
     vetContactConsent: false,
     indoorOutdoor: '',
+    newCatOutside: '',
     declawing: '',
     litterBoxPlan: '',
     scratchingPlan: '',
@@ -283,7 +285,7 @@ function ApplicationForm({
     return /\.(jpe?g|png|heic|heif)$/i.test(file.name || '');
   }
 
-  function handlePhotoChange(e) {
+  async function handlePhotoChange(e) {
     const selected = Array.from(e.target.files || []);
     e.target.value = '';
 
@@ -295,15 +297,25 @@ function ApplicationForm({
       return;
     }
 
-    const tooLarge = selected.find((file) => file.size > 5 * 1024 * 1024);
-    if (tooLarge) {
+    setPreparingPhotos(true);
+    const prepared = [];
+    try {
+      // One at a time: decoding several full-size photos at once can crash phones.
+      for (const file of selected.slice(0, maxPhotos)) {
+        prepared.push(await prepareImageForUpload(file));
+      }
+    } finally {
+      setPreparingPhotos(false);
+    }
+
+    if (prepared.some((file) => file.size > MAX_UPLOAD_BYTES)) {
       setError('Each photo must be 5MB or smaller.');
       return;
     }
 
     setPhotoFiles((prev) => {
       const room = Math.max(0, maxPhotos - prev.length);
-      const toAdd = selected.slice(0, room);
+      const toAdd = prepared.slice(0, room);
       return [...prev, ...toAdd];
     });
     if (photoFiles.length + selected.length > maxPhotos) {
@@ -343,7 +355,12 @@ function ApplicationForm({
         setSubmitting(false);
         return;
       }
-      if (!form.vetContact.trim()) {
+      if (form.hasCurrentPets === 'Yes' && form.currentPets.length === 0) {
+        setError('Please add each of your pets in section 7, Current Pets.');
+        setSubmitting(false);
+        return;
+      }
+      if ((form.hasCurrentPets === 'Yes' || form.hadPastPets === 'Yes') && !form.vetContact.trim()) {
         setError('Please enter your vet or clinic name and phone number.');
         setSubmitting(false);
         return;
@@ -388,14 +405,14 @@ function ApplicationForm({
           leaseAllowsCats: form.ownOrRent === 'Rent' ? form.leaseAllowsCats : '',
           ifMovePlan: form.ifMovePlan,
           hasCurrentPets: form.hasCurrentPets,
-          currentPetDetails: form.hasCurrentPets === 'Yes' ? form.currentPetDetails.trim() : '',
           lastVetVisit: form.hasCurrentPets === 'Yes' ? form.lastVetVisit : '',
           hadPastPets: form.hadPastPets,
           pastPetsDetails: form.hadPastPets === 'Yes' ? form.pastPetsDetails.trim() : '',
-          currentPets: form.currentPets,
+          currentPets: form.hasCurrentPets === 'Yes' ? form.currentPets : [],
           vetContact: form.vetContact.trim(),
           vetContactConsent: Boolean(form.vetContactConsent),
           indoorOutdoor: form.indoorOutdoor,
+          newCatOutside: form.indoorOutdoor === NO_CATS_NOW ? form.newCatOutside : '',
           declawing: form.declawing,
           litterBoxPlan: form.litterBoxPlan,
           scratchingPlan: form.scratchingPlan,
@@ -570,10 +587,19 @@ function ApplicationForm({
               Current Pets
             </h3>
             <div className="mb-10 rounded-2xl border border-slate-100 bg-slate-50 p-6">
-              <HouseholdPetsSection
-                pets={form.currentPets}
-                onChange={(currentPets) => setForm((prev) => ({ ...prev, currentPets }))}
-              />
+              {form.hasCurrentPets === 'No' ? (
+                <p className="text-sm text-slate-600">You told us you don&apos;t have pets right now, so there&apos;s nothing to add here.</p>
+              ) : (
+                <HouseholdPetsSection
+                  detailed
+                  pets={form.currentPets}
+                  onChange={(currentPets) => setForm((prev) => ({
+                    ...prev,
+                    currentPets,
+                    hasCurrentPets: currentPets.length > 0 ? 'Yes' : prev.hasCurrentPets,
+                  }))}
+                />
+              )}
             </div>
 
             <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
@@ -923,12 +949,12 @@ function ApplicationForm({
                 </div>
                 <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-dark sm:w-auto">
                   <ImagePlus className="h-4 w-4" />
-                  {photoFiles.length >= maxPhotos ? 'Photos added' : 'Add Photos'}
+                  {preparingPhotos ? 'Preparing photos...' : photoFiles.length >= maxPhotos ? 'Photos added' : 'Add Photos'}
                   <input
                     type="file"
                     accept={FOSTER_PHOTO_ACCEPT}
                     multiple
-                    disabled={photoFiles.length >= maxPhotos}
+                    disabled={preparingPhotos || photoFiles.length >= maxPhotos}
                     onChange={handlePhotoChange}
                     className="sr-only"
                   />
@@ -978,7 +1004,7 @@ function ApplicationForm({
         <div className="pt-8 border-t border-slate-100 flex justify-stretch sm:justify-end">
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || preparingPhotos}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-8 py-4 text-sm font-bold text-white shadow-md hover:bg-brand-dark transition-colors disabled:opacity-60 disabled:cursor-not-allowed sm:w-auto sm:px-10"
           >
             {submitting ? 'Submitting Application...' : copy.submitLabel}

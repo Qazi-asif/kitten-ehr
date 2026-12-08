@@ -1,6 +1,15 @@
 import prisma from '../lib/prisma.js';
 import { validateUploadedFile } from '../utils/fileValidation.js';
 import { persistKittenFile } from '../utils/fileStorage.js';
+import { normalizeDateField } from '../utils/dateFields.js';
+import { invalidateCacheByPrefix } from '../utils/responseCache.js';
+import {
+  MAX_WEIGHT_GRAMS,
+  MIN_WEIGHT_GRAMS,
+  fosterWeightLoggedBy,
+  fosterWeightTag,
+  parseFosterWeightGrams,
+} from '../utils/fosterSubmissions.js';
 
 // Foster Portal data handlers - mounted behind requirePortalAuth (see
 // app.js / portalRoutes.js), so req.user.fosterId is guaranteed present and
@@ -8,11 +17,6 @@ import { persistKittenFile } from '../utils/fileStorage.js';
 // runs. Every query below filters exclusively by req.user.fosterId, never a
 // client-supplied foster id - matches the scoping discipline already spelled
 // out in the (previously empty) portalRoutes.js stub comment.
-//
-// NOTE: submittedByFosterId (used in getMyKittenDocuments and
-// uploadMyKittenDocument) was just added to schema.prisma but has NOT been
-// migrated against the database yet. Every handler that touches it will
-// fail at runtime until that migration is applied.
 
 const placementInclude = {
   kitten: {
@@ -154,6 +158,82 @@ export async function updateMyProfile(req, res, next) {
   }
 }
 
+const ownWeightSelect = { id: true, date: true, weightGrams: true, weightOz: true, notes: true };
+
+// Same conservative read scope as documents: only entries this foster logged.
+export async function getMyKittenWeights(req, res, next) {
+  try {
+    const kittenId = Number.parseInt(req.params.kittenId, 10);
+
+    const placement = await assertActivePlacement(req.user.fosterId, kittenId);
+    if (!placement) {
+      return res.status(403).json({ error: 'This kitten is not currently placed with you' });
+    }
+
+    const logs = await prisma.weightLog.findMany({
+      where: { kittenId, loggedBy: { endsWith: fosterWeightTag(req.user.fosterId) } },
+      orderBy: { date: 'desc' },
+      take: 100,
+      select: ownWeightSelect,
+    });
+
+    res.json(logs);
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Writes to the same WeightLog table staff use, so the entry shows on the cat's
+// Health tab and counts toward weight-based reminders.
+export async function createMyKittenWeight(req, res, next) {
+  try {
+    const kittenId = Number.parseInt(req.params.kittenId, 10);
+
+    const placement = await assertActivePlacement(req.user.fosterId, kittenId);
+    if (!placement) {
+      return res.status(403).json({ error: 'This kitten is not currently placed with you' });
+    }
+
+    const grams = parseFosterWeightGrams(req.body?.weightGrams);
+    if (grams == null) {
+      return res.status(400).json({
+        error: `Weight must be between ${MIN_WEIGHT_GRAMS} g and ${MAX_WEIGHT_GRAMS / 1000} kg. Please check the number and unit.`,
+      });
+    }
+
+    const date = normalizeDateField('WeightLog.date', req.body?.date);
+    if (!date || Number.isNaN(date.getTime())) {
+      return res.status(400).json({ error: 'Please enter a valid date and time' });
+    }
+    if (date.getTime() > Date.now() + 60 * 60 * 1000) {
+      return res.status(400).json({ error: 'The weigh-in date cannot be in the future' });
+    }
+
+    const foster = await prisma.foster.findUnique({
+      where: { id: req.user.fosterId },
+      select: { id: true, name: true },
+    });
+    if (!foster) return res.status(404).json({ error: 'Foster record not found' });
+
+    const log = await prisma.weightLog.create({
+      data: {
+        kittenId,
+        date,
+        weightGrams: grams,
+        weightOz: grams / 28.3495,
+        loggedBy: fosterWeightLoggedBy(foster),
+        notes: typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 500) : '',
+      },
+      select: ownWeightSelect,
+    });
+
+    invalidateCacheByPrefix('dashboard-metrics');
+    res.status(201).json(log);
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function uploadMyKittenDocument(req, res, next) {
   try {
     const kittenId = Number.parseInt(req.params.kittenId, 10);
@@ -180,6 +260,7 @@ export async function uploadMyKittenDocument(req, res, next) {
         fileUrl,
         docType: docType ?? '',
         description: description ?? '',
+        // Stays a FILE until staff review it - see utils/fosterSubmissions.js.
         kind: 'FILE',
         submittedByFosterId: req.user.fosterId,
       },

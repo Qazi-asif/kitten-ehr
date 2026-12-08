@@ -127,6 +127,8 @@ app.use(
         imgSrc: [
           "'self'",
           'data:',
+          // Local previews and resizing of photos the visitor picked to upload.
+          'blob:',
           'https://*.r2.dev',
           ...objectStorageImageOrigin(),
           'https://givebutter.com',

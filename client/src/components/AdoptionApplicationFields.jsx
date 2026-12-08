@@ -7,11 +7,20 @@ const HOME_TYPES = ['House', 'Apartment', 'Condo or townhouse', 'Mobile home', '
 const RENT_OWN = ['Rent', 'Own', 'Live with family'];
 const LEASE_ALLOWS = ['Yes', 'No', 'Checking'];
 const LAST_VET = ['Within 12 months', '1 to 2 years ago', 'More than 2 years ago', 'Never'];
+const NO_CATS_NOW = 'I don\'t have cats right now.';
 const INDOOR_OUTDOOR_OPTIONS = [
   'Yes, my cats are allowed outdoors on a leash/harness',
   'Yes, my cats are allowed outdoors I have a cat fence',
   'Yes, my cats are allowed outside in a catio',
   'No, my cats are never allowed outside.',
+  NO_CATS_NOW,
+];
+const NEW_CAT_OUTSIDE_OPTIONS = [
+  'On a leash/harness',
+  'In a yard with a cat fence',
+  'In a catio',
+  'Outside unsupervised',
+  'No, never',
 ];
 const DECLAW_OPTIONS = [
   'Yes, my cats are declawed.',
@@ -69,6 +78,7 @@ function AdoptionApplicationFields({
   const renting = form.ownOrRent === 'Rent';
   const hasPets = form.hasCurrentPets === 'Yes';
   const hadPastPets = form.hadPastPets === 'Yes';
+  const vetRequired = hasPets || hadPastPets;
 
   return (
     <>
@@ -210,10 +220,7 @@ function AdoptionApplicationFields({
         </fieldset>
         {hasPets && (
           <>
-            <label className="block">
-              <span className={labelClass}>List each pet: species, age, sex, spayed or neutered, vaccines current *</span>
-              <textarea name="currentPetDetails" value={form.currentPetDetails} onChange={onChange} required rows={4} className={inputClass} />
-            </label>
+            <p className="text-sm text-slate-600">You&apos;ll list each pet in section 7, Current Pets.</p>
             <label className="block">
               <span className={labelClass}>When did your pets last see a vet for an exam or vaccines? *</span>
               <select name="lastVetVisit" value={form.lastVetVisit} onChange={onChange} required className={`${inputClass} bg-white`}>
@@ -243,13 +250,19 @@ function AdoptionApplicationFields({
           <legend className={labelClass}>Are your cats allowed outdoors? *</legend>
           <RadioRow name="indoorOutdoor" value={form.indoorOutdoor} options={INDOOR_OUTDOOR_OPTIONS} onChange={onChange} required stacked />
         </fieldset>
+        {form.indoorOutdoor === NO_CATS_NOW && (
+          <fieldset>
+            <legend className={labelClass}>Will your new cat go outside? *</legend>
+            <RadioRow name="newCatOutside" value={form.newCatOutside} options={NEW_CAT_OUTSIDE_OPTIONS} onChange={onChange} required stacked />
+          </fieldset>
+        )}
         <fieldset>
           <legend className={labelClass}>Declawing *</legend>
           <RadioRow name="declawing" value={form.declawing} options={DECLAW_OPTIONS} onChange={onChange} required stacked />
         </fieldset>
         <label className="block">
-          <span className={labelClass}>Vet/clinic name and phone number *</span>
-          <input name="vetContact" value={form.vetContact} onChange={onChange} required className={inputClass} />
+          <span className={labelClass}>Vet/clinic name and phone number {vetRequired ? '*' : '(if you have one)'}</span>
+          <input name="vetContact" value={form.vetContact} onChange={onChange} required={vetRequired} className={inputClass} />
         </label>
         <label className="flex items-start gap-2 text-sm text-slate-800">
           <input
@@ -257,10 +270,10 @@ function AdoptionApplicationFields({
             name="vetContactConsent"
             checked={Boolean(form.vetContactConsent)}
             onChange={(e) => onChange({ target: { name: 'vetContactConsent', value: e.target.checked } })}
-            required
+            required={vetRequired}
             className="mt-1"
           />
-          <span>We may contact your vet to confirm your pets&apos; records *</span>
+          <span>We may contact your vet to confirm your pets&apos; records{vetRequired ? ' *' : ''}</span>
         </label>
         <p className={labelClass}>What would you do if your cat:</p>
         <label className="block">
@@ -307,5 +320,5 @@ function AdoptionApplicationFields({
   );
 }
 
-export { NOT_LISTED };
+export { NOT_LISTED, NO_CATS_NOW };
 export default AdoptionApplicationFields;

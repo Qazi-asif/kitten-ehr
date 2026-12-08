@@ -1,4 +1,5 @@
 import { getPortalAuthToken } from './portalAuthApi';
+import { MAX_UPLOAD_BYTES, prepareImageForUpload } from '../utils/prepareImage';
 
 const API_BASE = '/api/portal';
 
@@ -53,6 +54,21 @@ export async function fetchMyPlacements() {
   return response.json();
 }
 
+export async function fetchMyKittenWeights(kittenId) {
+  const response = await portalFetch(`/kittens/${kittenId}/weights`);
+  if (!response.ok) throw new Error(await readApiError(response, 'Failed to load weights'));
+  return response.json();
+}
+
+export async function createMyKittenWeight(kittenId, data) {
+  const response = await portalFetch(`/kittens/${kittenId}/weights`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error(await readApiError(response, 'Failed to save the weight'));
+  return response.json();
+}
+
 export async function fetchMyKittenDocuments(kittenId) {
   const response = await portalFetch(`/kittens/${kittenId}/documents`);
   if (!response.ok) throw new Error(await readApiError(response, 'Failed to load documents'));
@@ -60,8 +76,11 @@ export async function fetchMyKittenDocuments(kittenId) {
 }
 
 export async function uploadMyKittenDocument(kittenId, { file, docType, description }) {
+  const upload = await prepareImageForUpload(file);
+  if (upload.size > MAX_UPLOAD_BYTES) throw new Error('File is too large. Max 5MB.');
+
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', upload);
   if (docType) formData.append('docType', docType);
   if (description) formData.append('description', description);
 

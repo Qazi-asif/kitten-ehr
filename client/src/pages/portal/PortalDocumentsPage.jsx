@@ -83,7 +83,7 @@ function PortalDocumentsPage() {
       setDescription('');
       event.target.reset();
       await loadDocuments(selectedKittenId);
-      setSuccess('Document uploaded.');
+      setSuccess(docType === 'Photo Update' ? 'Photo sent to the rescue team.' : 'Document uploaded.');
     } catch (err) {
       setError(err.message || 'Failed to upload document.');
     } finally {
@@ -96,9 +96,10 @@ function PortalDocumentsPage() {
       <PortalNav />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
-        <h1 className="text-2xl font-bold text-slate-900">Documents</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Photos &amp; Documents</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Upload photos, vet records, or other files for kittens currently in your care.
+          Upload photos, vet records, or other files for kittens currently in your care. Staff review photos before
+          they appear on the website. To record a weight, use the Weights page.
         </p>
 
         {error && (
@@ -134,7 +135,7 @@ function PortalDocumentsPage() {
             </label>
 
             <form onSubmit={handleUpload} className="space-y-4 rounded-xl border border-dashed border-slate-300 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Upload a Document</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Upload a Photo or Document</p>
               <label className="block">
                 <span className="mb-1 block text-sm font-medium text-slate-700">File</span>
                 <input

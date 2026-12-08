@@ -22,7 +22,8 @@ function PortalNav() {
         <nav className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-600">
           <Link to="/portal" className="hover:text-brand">Home</Link>
           <Link to="/portal/placements" className="hover:text-brand">My Placements</Link>
-          <Link to="/portal/documents" className="hover:text-brand">Documents</Link>
+          <Link to="/portal/weights" className="hover:text-brand">Weights</Link>
+          <Link to="/portal/documents" className="hover:text-brand">Photos &amp; Documents</Link>
           <Link to="/portal/profile" className="hover:text-brand">My Profile</Link>
           {user?.firstName && <span className="text-slate-400">Hi, {user.firstName}</span>}
           <button type="button" onClick={handleLogout} className="hover:text-brand">

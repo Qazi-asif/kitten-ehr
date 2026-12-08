@@ -8,6 +8,15 @@ export async function fetchDashboardMetrics() {
   return response.json();
 }
 
+/** Photos, weights and files fosters sent through the portal. */
+export async function fetchFosterUpdates() {
+  const response = await adminFetch('/dashboard/foster-updates');
+  if (!response.ok) {
+    throw new Error('Failed to fetch foster updates');
+  }
+  return response.json();
+}
+
 /** Full reminders view: every category with every matching cat (CR-100). */
 export async function fetchAllReminders(category) {
   const query = category ? `?category=${encodeURIComponent(category)}` : '';

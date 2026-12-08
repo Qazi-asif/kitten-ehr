@@ -75,9 +75,7 @@ server.listen(PORT, () => {
   import('./services/listingsBackfill.js')
     .then(({ backfillListingFields }) => backfillListingFields())
     .then((backfill) => {
-      console.log(
-        `[listings] Backfill listedOnWebsite=${backfill.listedOnWebsite} externalIds=${backfill.externalIds}`,
-      );
+      console.log(`[listings] Backfill externalIds=${backfill.externalIds}`);
     })
     .catch((err) => {
       console.error('[listings] Backfill failed (continuing):', err.message || err);

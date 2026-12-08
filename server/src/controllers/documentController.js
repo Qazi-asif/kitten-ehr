@@ -15,6 +15,14 @@ import {
 } from '../utils/fileStorage.js';
 import { generateThumbnailFromBuffer, generateThumbnailFromUrl } from '../utils/thumbnail.js';
 import { invalidateCacheByPrefix } from '../utils/responseCache.js';
+import {
+  PRIVATE_FOSTER_PHOTO_DOC_TYPE,
+  fosterDocumentSelect,
+  isHeicDocument,
+  isPendingFosterPhoto,
+  pendingFosterPhotoWhere,
+  serializeFosterDocument,
+} from '../utils/fosterSubmissions.js';
 
 const PHOTO_TRANSACTION_OPTIONS = { maxWait: 10000, timeout: 30000 };
 
@@ -131,11 +139,18 @@ export async function getPhotosByKitten(req, res, next) {
     const kitten = await findKitten(kittenId);
     if (!kitten) return res.status(404).json({ error: 'Kitten not found' });
 
-    const documents = await prisma.document.findMany({
-      where: { kittenId },
-      orderBy: photoDocumentOrderBy(),
-      select: photoDocumentSelect(),
-    });
+    const [documents, fosterDocuments] = await Promise.all([
+      prisma.document.findMany({
+        where: { kittenId },
+        orderBy: photoDocumentOrderBy(),
+        select: photoDocumentSelect(),
+      }),
+      prisma.document.findMany({
+        where: { kittenId, ...pendingFosterPhotoWhere() },
+        orderBy: { uploadedAt: 'desc' },
+        select: fosterDocumentSelect,
+      }),
+    ]);
 
     let photos = documents.filter(isPhotoDocument);
 
@@ -157,6 +172,7 @@ export async function getPhotosByKitten(req, res, next) {
     res.json({
       primaryPhotoUrl: kitten.primaryPhotoUrl,
       photos,
+      pendingFosterPhotos: fosterDocuments.filter(isPendingFosterPhoto).map(serializeFosterDocument),
     });
   } catch (error) {
     next(error);
@@ -289,7 +305,7 @@ export async function setPrimaryPhoto(req, res, next) {
 
     await prisma.$transaction(async (tx) => {
       await tx.document.updateMany({
-        where: { kittenId },
+        where: { kittenId, isPrimaryPhoto: true },
         data: { isPrimaryPhoto: false, docType: 'Photo' },
       });
 
@@ -315,6 +331,74 @@ export async function setPrimaryPhoto(req, res, next) {
   }
 }
 
+// Staff decision on a photo sent through the Foster Portal:
+// action=gallery publishes it with the cat's photos, action=private keeps it in
+// the Documents tab only.
+export async function reviewFosterPhoto(req, res, next) {
+  try {
+    const kittenId = Number.parseInt(req.params.kittenId, 10);
+    const id = Number.parseInt(req.params.id, 10);
+    const action = req.body?.action;
+
+    if (action !== 'gallery' && action !== 'private') {
+      return res.status(400).json({ error: 'action must be "gallery" or "private"' });
+    }
+
+    const document = await prisma.document.findFirst({ where: { id, kittenId } });
+    if (!document) return res.status(404).json({ error: 'Photo not found' });
+    if (!isPendingFosterPhoto(document)) {
+      return res.status(409).json({ error: 'This photo has already been reviewed.' });
+    }
+
+    if (action === 'private') {
+      await prisma.document.update({
+        where: { id },
+        data: { docType: PRIVATE_FOSTER_PHOTO_DOC_TYPE },
+      });
+      return res.json({ id, action });
+    }
+
+    if (isHeicDocument(document)) {
+      return res.status(400).json({
+        error: 'This is a HEIC photo, which most browsers cannot show. Download it from the Documents tab, save it as a JPG, and add it to the gallery.',
+      });
+    }
+
+    const [kitten, primaryCount, photoCount] = await Promise.all([
+      findKitten(kittenId),
+      prisma.document.count({ where: { kittenId, isPrimaryPhoto: true } }),
+      prisma.document.count({ where: { kittenId, kind: 'PHOTO' } }),
+    ]);
+    const makePrimary = !kitten.primaryPhotoUrl && primaryCount === 0;
+    const thumbnailUrl = makePrimary ? await generateThumbnailFromUrl(document.fileUrl) : null;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.document.update({
+        where: { id },
+        data: {
+          kind: 'PHOTO',
+          docType: makePrimary ? 'Primary Photo' : 'Photo',
+          isPrimaryPhoto: makePrimary,
+          sortOrder: photoCount,
+        },
+      });
+      if (makePrimary) {
+        await tx.kitten.update({
+          where: { id: kittenId },
+          data: { primaryPhotoUrl: document.fileUrl, thumbnailUrl },
+        });
+      }
+    }, PHOTO_TRANSACTION_OPTIONS);
+
+    invalidateCacheByPrefix('public-kittens');
+    invalidateCacheByPrefix('public-stats');
+
+    res.json({ id, action });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function deleteDocument(req, res, next) {
   try {
     const kittenId = Number.parseInt(req.params.kittenId, 10);
@@ -333,12 +417,15 @@ export async function deleteDocument(req, res, next) {
     await deleteStoredFile(document.fileUrl);
 
     if (wasPrimary && kitten) {
-      const nextPhoto = await prisma.document.findFirst({
+      // Skip documents (vet records, unreviewed foster uploads) that sort ahead
+      // of the remaining photos, or the cat would end up with no profile photo.
+      const remaining = await prisma.document.findMany({
         where: { kittenId },
         orderBy: photoDocumentOrderBy(),
+        select: photoDocumentSelect(),
       });
 
-      const nextPrimary = nextPhoto && isPhotoDocument(nextPhoto) ? nextPhoto : null;
+      const nextPrimary = remaining.find(isPhotoDocument) || null;
       const nextThumbnailUrl = nextPrimary
         ? await generateThumbnailFromUrl(nextPrimary.fileUrl)
         : null;
@@ -346,7 +433,7 @@ export async function deleteDocument(req, res, next) {
       await prisma.$transaction(async (tx) => {
         if (nextPrimary) {
           await tx.document.updateMany({
-            where: { kittenId },
+            where: { kittenId, isPrimaryPhoto: true },
             data: { isPrimaryPhoto: false, docType: 'Photo' },
           });
           await tx.document.update({

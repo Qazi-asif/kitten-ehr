@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Printer, Trash2 } from 'lucide-react';
 import KittenPublishingTab from './KittenPublishingTab';
 import KittenPhotoManager from './KittenPhotoManager';
+import FosterPhotoReview from './FosterPhotoReview';
 import LitterSelect from './LitterSelect';
 import KittenPlacementTable from './KittenPlacementTable';
 import StatusBadge from './StatusBadge';
@@ -139,6 +140,7 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
   const [weightLogs, setWeightLogs] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [galleryPhotos, setGalleryPhotos] = useState([]);
+  const [pendingFosterPhotos, setPendingFosterPhotos] = useState([]);
   const [placements, setPlacements] = useState([]);
   const [activeTab, setActiveTab] = useState('profile');
   const [loading, setLoading] = useState(true);
@@ -194,6 +196,7 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
     const data = await fetchKittenPhotos(kittenId);
     const photos = data.photos || [];
     setGalleryPhotos(photos);
+    setPendingFosterPhotos(data.pendingFosterPhotos || []);
     const resolvedPrimary = resolvePrimaryPhotoUrl(data);
     if (resolvedPrimary) {
       setKitten((prev) => (prev ? { ...prev, primaryPhotoUrl: resolvedPrimary } : prev));
@@ -242,6 +245,8 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
     setActiveTab('profile');
     setLoadedTabs(new Set(['profile']));
     setGalleryPhotos([]);
+    setPendingFosterPhotos([]);
+    setWeightLogs([]);
 
     Promise.all([
       loadKitten(),
@@ -257,11 +262,17 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
       });
 
     loadPhotos()
-      .catch(() => setGalleryPhotos([]))
+      .catch(() => {
+        setGalleryPhotos([]);
+        setPendingFosterPhotos([]);
+      })
       .finally(() => setPhotosLoading(false));
 
+    // The header shows the latest weight, so it can't wait for the Health tab.
+    loadWeights().catch(() => {});
+
     return undefined;
-  }, [kittenId, loadKitten, loadPhotos]);
+  }, [kittenId, loadKitten, loadPhotos, loadWeights]);
 
   useEffect(() => {
     if (loading || !kittenId) return undefined;
@@ -713,6 +724,21 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
                 onSetPrimary={handleSetPrimaryPhoto}
                 onDeletePhoto={handleDeletePhoto}
               />
+
+              {pendingFosterPhotos.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-4">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Foster photos to review ({pendingFosterPhotos.length})
+                  </h3>
+                  <p className="mb-3 mt-1 text-xs text-slate-600">
+                    Sent through the foster portal. They are not on the website until you add them to the gallery.
+                  </p>
+                  <FosterPhotoReview
+                    photos={pendingFosterPhotos}
+                    onReviewed={() => Promise.all([loadPhotos(), loadDocuments()])}
+                  />
+                </div>
+              )}
 
               <div className="space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

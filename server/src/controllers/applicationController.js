@@ -143,6 +143,13 @@ export async function createApplication(req, res, next) {
       return res.status(400).json({ error: 'Please attach 1–3 photos of your home/foster space to submit a Foster application.' });
     }
 
+    // Public adoption applications need a home photo too. Staff entering one by
+    // hand (req.user is set) can skip it.
+    const adoptionPhotosRequired = type === 'Adoption' && !req.user;
+    if (adoptionPhotosRequired && photoFiles.length < 1) {
+      return res.status(400).json({ error: 'Please attach 1–3 photos of your home to submit an Adoption application.' });
+    }
+
     const kitten = kittenId
       ? await prisma.kitten.findUnique({ where: { id: kittenId }, select: { status: true } })
       : null;
@@ -163,11 +170,10 @@ export async function createApplication(req, res, next) {
         uploads = await saveApplicationUploads(application.id, photoFiles);
       } catch (uploadError) {
         console.error('Application photo upload failed:', uploadError.message);
-        // CR-93: Foster photos are required (1–3), so a Foster application
-        // that ends up with zero saved photos isn't valid — roll it back
-        // and surface a real 400 rather than silently accepting an
-        // incomplete submission the way Adoption's optional photos do.
-        if (type === 'Foster') {
+        // Where photos are required, an application whose photos failed to save
+        // isn't valid — roll it back and surface a real 400 rather than
+        // silently accepting an incomplete submission.
+        if (type === 'Foster' || adoptionPhotosRequired) {
           await prisma.application.delete({ where: { id: application.id } }).catch(() => {});
           return res.status(400).json({
             error: uploadError.message || 'Photos could not be saved. Please try again.',

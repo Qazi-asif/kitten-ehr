@@ -10,7 +10,7 @@ export function createEmptyHouseholdPet() {
   };
 }
 
-function HouseholdPetsSection({ pets, onChange }) {
+function HouseholdPetsSection({ pets, onChange, detailed = false }) {
   function updatePet(index, field, value) {
     onChange(pets.map((pet, i) => (i === index ? { ...pet, [field]: value } : pet)));
   }
@@ -95,6 +95,36 @@ function HouseholdPetsSection({ pets, onChange }) {
                     ))}
                   </select>
                 </label>
+                {detailed && (
+                  <>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-gray-600">Sex</span>
+                      <select
+                        value={pet.sex || ''}
+                        onChange={(e) => updatePet(index, 'sex', e.target.value)}
+                        required
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      >
+                        <option value="">Select</option>
+                        <option value="Female">Female</option>
+                        <option value="Male">Male</option>
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-gray-600">Vaccines Current</span>
+                      <select
+                        value={pet.vaccinesCurrent || ''}
+                        onChange={(e) => updatePet(index, 'vaccinesCurrent', e.target.value)}
+                        required
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                      >
+                        <option value="">Select</option>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
+                    </label>
+                  </>
+                )}
                 <label className="block sm:col-span-2">
                   <span className="mb-1 block text-xs font-medium text-gray-600">Good with Other Animals</span>
                   <select

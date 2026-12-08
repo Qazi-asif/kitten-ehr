@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FileText, PawPrint } from 'lucide-react';
+import { FileText, PawPrint, Scale } from 'lucide-react';
 import PortalNav from '../../components/portal/PortalNav';
 import { getStoredPortalUser } from '../../services/portalAuthApi';
 
@@ -33,6 +33,19 @@ function PortalHomePage() {
           </Link>
 
           <Link
+            to="/portal/weights"
+            className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md"
+          >
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-light text-brand">
+              <Scale className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="font-semibold text-slate-900">Weights</p>
+              <p className="mt-1 text-sm text-slate-500">Log weigh-ins for kittens you're fostering now.</p>
+            </div>
+          </Link>
+
+          <Link
             to="/portal/documents"
             className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md"
           >
@@ -40,7 +53,7 @@ function PortalHomePage() {
               <FileText className="h-6 w-6" />
             </div>
             <div>
-              <p className="font-semibold text-slate-900">Documents</p>
+              <p className="font-semibold text-slate-900">Photos &amp; Documents</p>
               <p className="mt-1 text-sm text-slate-500">Upload photos or records for kittens you're fostering now.</p>
             </div>
           </Link>

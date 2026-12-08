@@ -16,6 +16,16 @@ export function shouldDefaultListOnWebsite(status) {
   return PUBLIC_LISTING_STATUSES.includes(status);
 }
 
+/**
+ * Listing change for a status move. Entering a public status from a non-public
+ * one lists the cat. Any other move leaves the staff "Show on website" choice alone.
+ */
+export function listingUpdateForStatusChange(previousStatus, nextStatus) {
+  return shouldDefaultListOnWebsite(nextStatus) && !shouldDefaultListOnWebsite(previousStatus)
+    ? { isListedOnWebsite: true }
+    : {};
+}
+
 export function buildPublicWebsiteWhereClause() {
   return {
     isListedOnWebsite: true,

@@ -1,4 +1,5 @@
 import { authFetch } from './authApi';
+import { MAX_UPLOAD_BYTES, prepareImageForUpload } from '../utils/prepareImage';
 
 const API_BASE = '/api';
 const SERVER_BASE = '';
@@ -487,12 +488,13 @@ export function fetchKittenPhotos(kittenId) {
 
 
 export async function uploadKittenPhoto(kittenId, file, { setAsPrimary = false } = {}) {
-  if (file.size > 5 * 1024 * 1024) {
+  const upload = await prepareImageForUpload(file);
+  if (upload.size > MAX_UPLOAD_BYTES) {
     throw new Error('Photo is too large. Max 5MB.');
   }
 
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', upload);
   formData.append('setAsPrimary', String(setAsPrimary));
 
   const response = await adminFetch(`/kittens/${kittenId}/documents/photos`, {
@@ -508,6 +510,15 @@ export async function setKittenPrimaryPhoto(kittenId, documentId) {
     method: 'PATCH',
   });
   if (!response.ok) throw new Error(await readApiError(response, 'Failed to set profile photo'));
+  return response.json();
+}
+
+export async function reviewFosterPhoto(kittenId, documentId, action) {
+  const response = await adminFetch(`/kittens/${kittenId}/documents/${documentId}/foster-photo`, {
+    method: 'PATCH',
+    body: JSON.stringify({ action }),
+  });
+  if (!response.ok) throw new Error(await readApiError(response, 'Failed to update the foster photo'));
   return response.json();
 }
 

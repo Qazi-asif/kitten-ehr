@@ -243,6 +243,8 @@ function ApplicationDetailPanel({
                       <div><span className="text-gray-500">Age:</span> {pet.age || '—'}</div>
                       <div><span className="text-gray-500">Fixed:</span> {pet.fixed || '—'}</div>
                       <div><span className="text-gray-500">Good with Other Animals:</span> {pet.goodWithOtherAnimals || '—'}</div>
+                      {pet.sex && <div><span className="text-gray-500">Sex:</span> {pet.sex}</div>}
+                      {pet.vaccinesCurrent && <div><span className="text-gray-500">Vaccines Current:</span> {pet.vaccinesCurrent}</div>}
                     </dl>
                   </div>
                 ))}

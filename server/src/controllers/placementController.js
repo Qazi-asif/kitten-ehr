@@ -2,6 +2,9 @@ import prisma from '../lib/prisma.js';
 import { createPlacementSchema, formatZodError } from '../validations/fosterValidation.js';
 import { parsePacificDateOnly } from '../utils/pacificDate.js';
 import { TERMINAL_KITTEN_STATUSES } from '../validations/kittenValidation.js';
+import { listingUpdateForStatusChange } from '../utils/publishTargets.js';
+import { invalidateCacheByPrefix } from '../utils/responseCache.js';
+import { enqueueSyndication } from '../services/syndicationService.js';
 
 const placementInclude = {
   kitten: {
@@ -133,12 +136,20 @@ export async function createFosterPlacement(req, res, next) {
         where: { id: kittenId },
         data: {
           currentFosterId: fosterId,
-          ...(keepTerminalStatus ? {} : { status: 'In Foster Care' }),
+          ...(keepTerminalStatus ? {} : {
+            status: 'In Foster Care',
+            ...listingUpdateForStatusChange(kitten.status, 'In Foster Care'),
+          }),
         },
       });
+      await enqueueSyndication('kitten.changed', kittenId, tx);
 
       return created;
     });
+
+    invalidateCacheByPrefix('public-kittens');
+    invalidateCacheByPrefix('public-stats');
+    invalidateCacheByPrefix('dashboard-metrics');
 
     res.status(201).json(placement);
   } catch (error) {

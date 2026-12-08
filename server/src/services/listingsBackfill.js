@@ -1,26 +1,10 @@
 import prisma from '../lib/prisma.js';
 import { formatExternalId } from '../utils/kittenScope.js';
 
+// Runs on every boot. It must never touch isListedOnWebsite: listing is set when
+// a cat is created or changes status, and re-listing here would undo the choice
+// of staff who hid a cat.
 export async function backfillListingFields() {
-  const currentlyPublic = await prisma.kitten.findMany({
-    where: {
-      isListedOnWebsite: false,
-      status: { in: ['Available for Adoption', 'In Foster Care'] },
-      OR: [
-        { publishTargets: { isEmpty: true } },
-        { publishTargets: { has: 'WEBSITE' } },
-      ],
-    },
-    select: { id: true },
-  });
-
-  if (currentlyPublic.length > 0) {
-    await prisma.kitten.updateMany({
-      where: { id: { in: currentlyPublic.map((kitten) => kitten.id) } },
-      data: { isListedOnWebsite: true },
-    });
-  }
-
   const missingExternal = await prisma.kitten.findMany({
     where: { OR: [{ externalId: null }, { externalId: '' }] },
     select: { id: true },
@@ -33,8 +17,5 @@ export async function backfillListingFields() {
     });
   }
 
-  return {
-    listedOnWebsite: currentlyPublic.length,
-    externalIds: missingExternal.length,
-  };
+  return { externalIds: missingExternal.length };
 }

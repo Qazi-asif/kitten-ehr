@@ -5,7 +5,7 @@ import {
   TERMINAL_KITTEN_STATUSES,
   updateKittenSchema,
 } from '../validations/kittenValidation.js';
-import { normalizePublishTargets, shouldDefaultListOnWebsite } from '../utils/publishTargets.js';
+import { listingUpdateForStatusChange, normalizePublishTargets, shouldDefaultListOnWebsite } from '../utils/publishTargets.js';
 import { isUnknownPublishTargetsError, withLegacyWebsiteFlag } from '../utils/prismaPublishTargets.js';
 import {
   kittenListSelect,
@@ -453,12 +453,8 @@ export async function updateKitten(req, res, next) {
     // An explicit Show on website value in this request always wins. Adopted,
     // deceased, transferred, released, socialization, and medical hold are not listed.
     const listingStatus = data.status ?? existing.status;
-    if (
-      body.isListedOnWebsite === undefined
-      && shouldDefaultListOnWebsite(listingStatus)
-      && !shouldDefaultListOnWebsite(existing.status)
-    ) {
-      data.isListedOnWebsite = true;
+    if (body.isListedOnWebsite === undefined) {
+      Object.assign(data, listingUpdateForStatusChange(existing.status, listingStatus));
     }
 
     let kitten;

@@ -739,19 +739,18 @@ async function run() {
     fail('DELETE /api/transactions 404', e.message);
   }
 
-  // Public application
+  // Application (staff route: the public one now requires a home photo)
   try {
-    const { data, response } = await api('/api/public/applications', {
-      auth: false,
+    const { data, response } = await api('/api/applications', {
       method: 'POST',
       body: { type: 'Adoption', formData: { name: 'QA Tester', email: 'qa@test.com' } },
       expectStatus: 201,
     });
     createdApplicationId = data?.id ?? null;
-    if (response.status === 201) pass('POST /api/public/applications');
-    else fail('POST /api/public/applications', JSON.stringify(data));
+    if (response.status === 201) pass('POST /api/applications');
+    else fail('POST /api/applications', JSON.stringify(data));
   } catch (e) {
-    fail('POST /api/public/applications', e.message);
+    fail('POST /api/applications', e.message);
   }
 
   // Roles
