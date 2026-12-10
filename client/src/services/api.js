@@ -554,8 +554,16 @@ export async function deleteKitten(id) {
   if (!response.ok) throw new Error(await readApiError(response, 'Failed to delete kitten'));
 }
 
-export async function deleteDocument(kittenId, documentId) {
-  await adminFetch(`/kittens/${kittenId}/documents/${documentId}`, { method: 'DELETE' });
+export async function deleteDocument(kittenId, documentId, { permanent = false } = {}) {
+  const query = permanent ? '?permanent=1' : '';
+  const response = await adminFetch(`/kittens/${kittenId}/documents/${documentId}${query}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error(await readApiError(response, 'Failed to delete'));
+}
+
+export async function restoreKittenPhoto(kittenId, documentId) {
+  const response = await adminFetch(`/kittens/${kittenId}/documents/${documentId}/restore`, { method: 'POST' });
+  if (!response.ok) throw new Error(await readApiError(response, 'Failed to restore the photo'));
+  return response.json();
 }
 
 export async function sendKittenDocumentsEmail(kittenId, data) {

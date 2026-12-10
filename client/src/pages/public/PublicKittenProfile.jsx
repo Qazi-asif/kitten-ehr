@@ -41,6 +41,19 @@ function formatUpdateDateShort(value) {
   return formatPacificDisplay(value);
 }
 
+function formatPublicWeight(latestWeight) {
+  const grams = Number(latestWeight?.grams);
+  if (!Number.isFinite(grams) || grams <= 0) return '';
+  const totalOz = Math.round(grams / 28.3495);
+  const lb = Math.floor(totalOz / 16);
+  const oz = totalOz % 16;
+  const weight = lb > 0 ? `${lb} lb${oz ? ` ${oz} oz` : ''}` : `${oz} oz`;
+  const day = latestWeight.date
+    ? new Date(latestWeight.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })
+    : '';
+  return day ? `${weight} (as of ${day})` : weight;
+}
+
 function formatPublicAge(dateOfBirth) {
   const label = formatKittenAgeShort(dateOfBirth);
   return label === '—' ? null : label;
@@ -179,6 +192,12 @@ function PublicKittenProfile() {
                  <span className="flex items-center gap-1"><PawPrint size={14} className="text-gray-400" /> {kitten.breed || 'Domestic Short Hair'}</span>
                  <span className="text-gray-300">•</span>
                  <span className="flex items-center gap-1"><PawPrint size={14} className="text-gray-400" /> {formatPublicAge(kitten.dateOfBirth) || 'Young'}</span>
+                 {formatPublicWeight(kitten.latestWeight) && (
+                   <>
+                     <span className="text-gray-300">•</span>
+                     <span className="flex items-center gap-1"><PawPrint size={14} className="text-gray-400" /> {formatPublicWeight(kitten.latestWeight)}</span>
+                   </>
+                 )}
               </div>
 
               {(kitten.isBondedPair || kitten.isMedicalSpecialNeeds) && (

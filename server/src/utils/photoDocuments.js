@@ -14,6 +14,16 @@ function hasImageExtension(value) {
   return IMAGE_EXTENSION_PATTERN.test(pathForExtensionCheck(value));
 }
 
+// A gallery photo staff deleted. It stays on file (kind FILE, so it is never
+// public) until someone restores it or chooses "Delete forever".
+export const DELETED_PHOTO_DOC_TYPE = 'Deleted Photo';
+
+export function isDeletedPhoto(document) {
+  return Boolean(document && String(document.docType || '').trim() === DELETED_PHOTO_DOC_TYPE);
+}
+
+export const notDeletedPhotoWhere = { NOT: { docType: DELETED_PHOTO_DOC_TYPE } };
+
 export function isPhotoDocument(document) {
   if (!document) return false;
   if (document.kind === 'PHOTO') return true;

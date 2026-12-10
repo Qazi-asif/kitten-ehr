@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma.js';
 import { validateUploadedFile } from '../utils/fileValidation.js';
 import { persistKittenFile } from '../utils/fileStorage.js';
+import { notDeletedPhotoWhere } from '../utils/photoDocuments.js';
 import { normalizeDateField } from '../utils/dateFields.js';
 import { invalidateCacheByPrefix } from '../utils/responseCache.js';
 import {
@@ -73,7 +74,7 @@ export async function getMyKittenDocuments(req, res, next) {
     }
 
     const documents = await prisma.document.findMany({
-      where: { kittenId, submittedByFosterId: req.user.fosterId },
+      where: { kittenId, submittedByFosterId: req.user.fosterId, ...notDeletedPhotoWhere },
       orderBy: { uploadedAt: 'desc' },
     });
 

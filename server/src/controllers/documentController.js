@@ -5,6 +5,9 @@ import {
   isPhotoDocument,
   photoDocumentOrderBy,
   photoDocumentSelect,
+  DELETED_PHOTO_DOC_TYPE,
+  isDeletedPhoto,
+  notDeletedPhotoWhere,
 } from '../utils/photoDocuments.js';
 import {
   deleteStoredFile,
@@ -41,7 +44,7 @@ export async function getDocumentsByKitten(req, res, next) {
     if (!kitten) return res.status(404).json({ error: 'Kitten not found' });
 
     const documents = await prisma.document.findMany({
-      where: { kittenId },
+      where: { kittenId, ...notDeletedPhotoWhere },
       orderBy: { uploadedAt: 'desc' },
     });
 
@@ -139,7 +142,7 @@ export async function getPhotosByKitten(req, res, next) {
     const kitten = await findKitten(kittenId);
     if (!kitten) return res.status(404).json({ error: 'Kitten not found' });
 
-    const [documents, fosterDocuments] = await Promise.all([
+    const [documents, fosterDocuments, deletedDocuments] = await Promise.all([
       prisma.document.findMany({
         where: { kittenId },
         orderBy: photoDocumentOrderBy(),
@@ -149,6 +152,11 @@ export async function getPhotosByKitten(req, res, next) {
         where: { kittenId, ...pendingFosterPhotoWhere() },
         orderBy: { uploadedAt: 'desc' },
         select: fosterDocumentSelect,
+      }),
+      prisma.document.findMany({
+        where: { kittenId, docType: DELETED_PHOTO_DOC_TYPE },
+        orderBy: { id: 'desc' },
+        select: { id: true, fileName: true, fileUrl: true, uploadedAt: true },
       }),
     ]);
 
@@ -172,6 +180,7 @@ export async function getPhotosByKitten(req, res, next) {
     res.json({
       primaryPhotoUrl: kitten.primaryPhotoUrl,
       photos,
+      deletedPhotos: deletedDocuments,
       pendingFosterPhotos: fosterDocuments.filter(isPendingFosterPhoto).map(serializeFosterDocument),
     });
   } catch (error) {
@@ -399,10 +408,96 @@ export async function reviewFosterPhoto(req, res, next) {
   }
 }
 
+// After the profile photo leaves the gallery, promote the next gallery photo
+// (or clear the profile photo when none is left).
+async function replacePrimaryPhoto(kittenId) {
+  // Skip documents (vet records, unreviewed foster uploads) that sort ahead
+  // of the remaining photos, or the cat would end up with no profile photo.
+  const remaining = await prisma.document.findMany({
+    where: { kittenId },
+    orderBy: photoDocumentOrderBy(),
+    select: photoDocumentSelect(),
+  });
+
+  const nextPrimary = remaining.find(isPhotoDocument) || null;
+  const nextThumbnailUrl = nextPrimary
+    ? await generateThumbnailFromUrl(nextPrimary.fileUrl)
+    : null;
+
+  await prisma.$transaction(async (tx) => {
+    if (nextPrimary) {
+      await tx.document.updateMany({
+        where: { kittenId, isPrimaryPhoto: true },
+        data: { isPrimaryPhoto: false, docType: 'Photo' },
+      });
+      await tx.document.update({
+        where: { id: nextPrimary.id },
+        data: { isPrimaryPhoto: true, docType: 'Primary Photo' },
+      });
+      await tx.kitten.update({
+        where: { id: kittenId },
+        data: { primaryPhotoUrl: nextPrimary.fileUrl, thumbnailUrl: nextThumbnailUrl },
+      });
+    } else {
+      await tx.kitten.update({
+        where: { id: kittenId },
+        data: { primaryPhotoUrl: null, thumbnailUrl: null },
+      });
+    }
+  }, PHOTO_TRANSACTION_OPTIONS);
+}
+
+// Gallery photos are moved to "Recently deleted" so a mistaken delete can be
+// undone. Anything else, or ?permanent=1, is removed for good with its file.
+export async function restorePhoto(req, res, next) {
+  try {
+    const kittenId = Number.parseInt(req.params.kittenId, 10);
+    const id = Number.parseInt(req.params.id, 10);
+
+    const document = await prisma.document.findFirst({ where: { id, kittenId } });
+    if (!document || !isDeletedPhoto(document)) {
+      return res.status(404).json({ error: 'Deleted photo not found' });
+    }
+
+    const [kitten, photoCount] = await Promise.all([
+      findKitten(kittenId),
+      prisma.document.count({ where: { kittenId, kind: 'PHOTO' } }),
+    ]);
+    const makePrimary = !kitten?.primaryPhotoUrl;
+    const thumbnailUrl = makePrimary ? await generateThumbnailFromUrl(document.fileUrl) : null;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.document.update({
+        where: { id },
+        data: {
+          kind: 'PHOTO',
+          docType: makePrimary ? 'Primary Photo' : 'Photo',
+          isPrimaryPhoto: makePrimary,
+          sortOrder: photoCount,
+        },
+      });
+      if (makePrimary) {
+        await tx.kitten.update({
+          where: { id: kittenId },
+          data: { primaryPhotoUrl: document.fileUrl, thumbnailUrl },
+        });
+      }
+    }, PHOTO_TRANSACTION_OPTIONS);
+
+    invalidateCacheByPrefix('public-kittens');
+    invalidateCacheByPrefix('public-stats');
+
+    res.json({ id, restored: true });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function deleteDocument(req, res, next) {
   try {
     const kittenId = Number.parseInt(req.params.kittenId, 10);
     const id = Number.parseInt(req.params.id, 10);
+    const permanent = req.query.permanent === '1' || req.query.permanent === 'true';
 
     const document = await prisma.document.findFirst({
       where: { id, kittenId },
@@ -411,52 +506,31 @@ export async function deleteDocument(req, res, next) {
     if (!document) return res.status(404).json({ error: 'Document not found' });
 
     const kitten = await findKitten(kittenId);
-    const wasPrimary = document.isPrimaryPhoto || document.fileUrl === kitten?.primaryPhotoUrl;
+    const wasPrimary = document.isPrimaryPhoto
+      || Boolean(kitten?.primaryPhotoUrl && document.fileUrl === kitten.primaryPhotoUrl);
+    const softDelete = !permanent && isPhotoDocument(document);
 
-    await prisma.document.delete({ where: { id } });
-    await deleteStoredFile(document.fileUrl);
+    if (softDelete) {
+      await prisma.document.update({
+        where: { id },
+        data: { kind: 'FILE', docType: DELETED_PHOTO_DOC_TYPE, isPrimaryPhoto: false, sortOrder: 0 },
+      });
+    } else {
+      await prisma.document.delete({ where: { id } });
+      await deleteStoredFile(document.fileUrl);
+    }
 
     if (wasPrimary && kitten) {
-      // Skip documents (vet records, unreviewed foster uploads) that sort ahead
-      // of the remaining photos, or the cat would end up with no profile photo.
-      const remaining = await prisma.document.findMany({
-        where: { kittenId },
-        orderBy: photoDocumentOrderBy(),
-        select: photoDocumentSelect(),
-      });
+      await replacePrimaryPhoto(kittenId);
+    }
 
-      const nextPrimary = remaining.find(isPhotoDocument) || null;
-      const nextThumbnailUrl = nextPrimary
-        ? await generateThumbnailFromUrl(nextPrimary.fileUrl)
-        : null;
-
-      await prisma.$transaction(async (tx) => {
-        if (nextPrimary) {
-          await tx.document.updateMany({
-            where: { kittenId, isPrimaryPhoto: true },
-            data: { isPrimaryPhoto: false, docType: 'Photo' },
-          });
-          await tx.document.update({
-            where: { id: nextPrimary.id },
-            data: { isPrimaryPhoto: true, docType: 'Primary Photo' },
-          });
-          await tx.kitten.update({
-            where: { id: kittenId },
-            data: { primaryPhotoUrl: nextPrimary.fileUrl, thumbnailUrl: nextThumbnailUrl },
-          });
-        } else {
-          await tx.kitten.update({
-            where: { id: kittenId },
-            data: { primaryPhotoUrl: null, thumbnailUrl: null },
-          });
-        }
-      }, PHOTO_TRANSACTION_OPTIONS);
-
-      // Bust cached public kittens list/stats - primaryPhotoUrl just changed
+    if (softDelete || wasPrimary) {
+      // Bust cached public kittens list/stats - the public gallery changed
       invalidateCacheByPrefix('public-kittens');
       invalidateCacheByPrefix('public-stats');
     }
 
+    if (softDelete) return res.json({ id, deleted: 'recoverable' });
     res.status(204).send();
   } catch (error) {
     next(error);

@@ -61,3 +61,16 @@ describe('website listing on status change', () => {
     assert.deepEqual(listingUpdateForStatusChange('In Foster Care', 'Adopted'), {});
   });
 });
+
+describe('recently deleted photos', () => {
+  it('keeps deleted photos out of every gallery and public lookup', async () => {
+    const { isDeletedPhoto } = await import('../src/utils/photoDocuments.js');
+    const deleted = { kind: 'FILE', docType: 'Deleted Photo', fileUrl: '/uploads/a.jpg', isPrimaryPhoto: false };
+    assert.equal(isDeletedPhoto(deleted), true);
+    assert.equal(isPhotoDocument(deleted), false);
+    // Some public queries select no `kind` column; the doc type alone must keep it out.
+    const { kind, ...withoutKind } = deleted;
+    assert.equal(isPhotoDocument(withoutKind), false);
+    assert.equal(isPendingFosterPhoto({ ...deleted, submittedByFosterId: 3 }), false);
+  });
+});

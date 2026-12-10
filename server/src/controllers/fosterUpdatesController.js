@@ -1,4 +1,5 @@
 import prisma from '../lib/prisma.js';
+import { notDeletedPhotoWhere } from '../utils/photoDocuments.js';
 import {
   fosterDocumentSelect,
   isFosterLoggedWeight,
@@ -27,7 +28,7 @@ export async function getFosterUpdates(req, res, next) {
         select: fosterDocumentSelect,
       }),
       prisma.document.findMany({
-        where: { submittedByFosterId: { not: null }, uploadedAt: { gte: since }, ...kittenScope },
+        where: { submittedByFosterId: { not: null }, uploadedAt: { gte: since }, ...notDeletedPhotoWhere, ...kittenScope },
         orderBy: { uploadedAt: 'desc' },
         take: RECENT_LIMIT * 4,
         select: fosterDocumentSelect,

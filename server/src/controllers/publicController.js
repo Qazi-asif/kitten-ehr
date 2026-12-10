@@ -188,9 +188,20 @@ export async function getPublicKittenById(req, res, next) {
       return res.status(404).json({ error: 'Kitten not found' });
     }
 
-    const [enriched] = await enrichPublicKittensWithPhotos([kitten]);
-    const galleryPhotoUrls = await buildGalleryPhotoUrls(id);
-    res.json({ ...enriched, galleryPhotoUrls });
+    const [[enriched], galleryPhotoUrls, latestWeightLog] = await Promise.all([
+      enrichPublicKittensWithPhotos([kitten]),
+      buildGalleryPhotoUrls(id),
+      prisma.weightLog.findFirst({
+        where: { kittenId: id },
+        orderBy: { date: 'desc' },
+        select: { weightGrams: true, date: true },
+      }),
+    ]);
+    // Only the number and the day: who logged it and any notes stay private.
+    const latestWeight = latestWeightLog
+      ? { grams: Math.round(latestWeightLog.weightGrams), date: latestWeightLog.date }
+      : null;
+    res.json({ ...enriched, galleryPhotoUrls, latestWeight });
   } catch (error) {
     next(error);
   }

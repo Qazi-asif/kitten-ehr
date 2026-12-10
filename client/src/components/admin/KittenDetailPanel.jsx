@@ -21,6 +21,7 @@ import {
   createWeightLog,
   createKittenUpdate,
   deleteDocument,
+  restoreKittenPhoto,
   deleteMedication,
   deleteVaccine,
   deleteVetAppointment,
@@ -141,6 +142,7 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
   const [documents, setDocuments] = useState([]);
   const [galleryPhotos, setGalleryPhotos] = useState([]);
   const [pendingFosterPhotos, setPendingFosterPhotos] = useState([]);
+  const [deletedPhotos, setDeletedPhotos] = useState([]);
   const [placements, setPlacements] = useState([]);
   const [activeTab, setActiveTab] = useState('profile');
   const [loading, setLoading] = useState(true);
@@ -197,6 +199,7 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
     const photos = data.photos || [];
     setGalleryPhotos(photos);
     setPendingFosterPhotos(data.pendingFosterPhotos || []);
+    setDeletedPhotos(data.deletedPhotos || []);
     const resolvedPrimary = resolvePrimaryPhotoUrl(data);
     if (resolvedPrimary) {
       setKitten((prev) => (prev ? { ...prev, primaryPhotoUrl: resolvedPrimary } : prev));
@@ -246,6 +249,7 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
     setLoadedTabs(new Set(['profile']));
     setGalleryPhotos([]);
     setPendingFosterPhotos([]);
+    setDeletedPhotos([]);
     setWeightLogs([]);
 
     Promise.all([
@@ -265,6 +269,7 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
       .catch(() => {
         setGalleryPhotos([]);
         setPendingFosterPhotos([]);
+        setDeletedPhotos([]);
       })
       .finally(() => setPhotosLoading(false));
 
@@ -562,6 +567,33 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
     }
   }
 
+  async function handleRestorePhoto(documentId) {
+    setPhotoUploading(true);
+    setError(null);
+    try {
+      await restoreKittenPhoto(kittenId, documentId);
+      await loadKitten();
+      await Promise.all([loadPhotos(), loadDocuments()]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
+
+  async function handleDeletePhotoForever(documentId) {
+    setPhotoUploading(true);
+    setError(null);
+    try {
+      await deleteDocument(kittenId, documentId, { permanent: true });
+      await loadPhotos();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
+
   async function handleDeleteDocument(documentId) {
     await deleteDocument(kittenId, documentId);
     await loadDocuments();
@@ -723,6 +755,9 @@ function KittenDetailPanel({ kittenId, embedded = false, onKittenDeleted }) {
                 onUploadFiles={handleUploadPhotos}
                 onSetPrimary={handleSetPrimaryPhoto}
                 onDeletePhoto={handleDeletePhoto}
+                deletedPhotos={deletedPhotos}
+                onRestorePhoto={handleRestorePhoto}
+                onDeletePhotoForever={handleDeletePhotoForever}
               />
 
               {pendingFosterPhotos.length > 0 && (

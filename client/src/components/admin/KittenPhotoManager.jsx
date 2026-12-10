@@ -11,6 +11,9 @@ function KittenPhotoManager({
   onUploadFiles,
   onSetPrimary,
   onDeletePhoto,
+  deletedPhotos = [],
+  onRestorePhoto,
+  onDeletePhotoForever,
 }) {
   const galleryPhotos = photos.length > 0 ? photos : [];
   // Deleting is permanent, so it takes a second, deliberate tap on a separate
@@ -18,9 +21,12 @@ function KittenPhotoManager({
   // repeated tap into a delete.
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
+  const [confirmForeverId, setConfirmForeverId] = useState(null);
+
   useEffect(() => {
     setConfirmDeleteId(null);
-  }, [photos]);
+    setConfirmForeverId(null);
+  }, [photos, deletedPhotos]);
 
   return (
     <div className="space-y-4">
@@ -86,7 +92,7 @@ function KittenPhotoManager({
                   {editMode && photo.id !== 'primary' && photo.id !== 'legacy-primary' && (
                     confirmDeleteId === photo.id ? (
                       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 p-2 text-center">
-                        <p className="text-xs font-semibold text-white">Delete this photo? This can&apos;t be undone.</p>
+                        <p className="text-xs font-semibold text-white">Delete this photo? You can restore it under Recently deleted.</p>
                         <div className="flex w-full gap-1.5">
                           <button
                             type="button"
@@ -146,6 +152,70 @@ function KittenPhotoManager({
             No gallery photos yet. Click Edit to add photos.
           </div>
         )
+      )}
+      {editMode && deletedPhotos.length > 0 && (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+            Recently deleted ({deletedPhotos.length})
+          </h3>
+          <p className="mb-2 mt-1 text-xs text-slate-500">
+            Not shown on the website. Restore a photo to put it back in the gallery.
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {deletedPhotos.map((photo) => (
+              <div key={photo.id} className="relative overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <img src={getFileUrl(photo.fileUrl)} alt="" className="aspect-square w-full object-cover opacity-60" />
+                {confirmForeverId === photo.id ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 p-2 text-center">
+                    <p className="text-xs font-semibold text-white">Delete forever? This can&apos;t be undone.</p>
+                    <div className="flex w-full gap-1.5">
+                      <button
+                        type="button"
+                        disabled={uploading}
+                        onClick={() => setConfirmForeverId(null)}
+                        className="min-h-9 flex-1 rounded bg-white px-2 text-xs font-semibold text-slate-800"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={uploading}
+                        onClick={() => {
+                          setConfirmForeverId(null);
+                          onDeletePhotoForever?.(photo.id);
+                        }}
+                        className="min-h-9 flex-1 rounded bg-red-600 px-2 text-xs font-semibold text-white disabled:opacity-60"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="absolute inset-x-1 bottom-1 flex gap-1">
+                    <button
+                      type="button"
+                      disabled={uploading}
+                      onClick={() => onRestorePhoto?.(photo.id)}
+                      className="min-h-8 flex-1 rounded bg-brand px-1 text-xs font-semibold text-white shadow hover:bg-brand-dark disabled:opacity-60"
+                    >
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      disabled={uploading}
+                      onClick={() => setConfirmForeverId(photo.id)}
+                      className="flex h-8 w-8 items-center justify-center rounded bg-white/95 text-red-600 shadow disabled:opacity-60"
+                      title="Delete forever"
+                      aria-label="Delete forever"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );
