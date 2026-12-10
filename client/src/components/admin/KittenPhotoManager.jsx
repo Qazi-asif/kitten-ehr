@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Camera, Star, Trash2, Upload } from 'lucide-react';
 import KittenPhoto from '../KittenPhoto';
 import { getFileUrl } from '../../services/api';
@@ -12,6 +13,14 @@ function KittenPhotoManager({
   onDeletePhoto,
 }) {
   const galleryPhotos = photos.length > 0 ? photos : [];
+  // Deleting is permanent, so it takes a second, deliberate tap on a separate
+  // "Delete" button. Re-ordering after "Set Profile" can then never turn a
+  // repeated tap into a delete.
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  useEffect(() => {
+    setConfirmDeleteId(null);
+  }, [photos]);
 
   return (
     <div className="space-y-4">
@@ -52,7 +61,7 @@ function KittenPhotoManager({
               <span className="text-xs text-slate-400">Shown on website and social posts</span>
             )}
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {galleryPhotos.map((photo) => {
               const isPrimary =
                 photo.isPrimaryPhoto || photo.fileUrl === kitten?.primaryPhotoUrl;
@@ -74,30 +83,56 @@ function KittenPhotoManager({
                       Profile
                     </span>
                   )}
-                  {editMode && (
-                    <div className="absolute inset-x-0 bottom-0 flex gap-1 bg-black/60 p-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                      {!isPrimary && photo.id !== 'primary' && photo.id !== 'legacy-primary' && (
+                  {editMode && photo.id !== 'primary' && photo.id !== 'legacy-primary' && (
+                    confirmDeleteId === photo.id ? (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 p-2 text-center">
+                        <p className="text-xs font-semibold text-white">Delete this photo? This can&apos;t be undone.</p>
+                        <div className="flex w-full gap-1.5">
+                          <button
+                            type="button"
+                            disabled={uploading}
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="min-h-9 flex-1 rounded bg-white px-2 text-xs font-semibold text-slate-800"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={uploading}
+                            onClick={() => {
+                              setConfirmDeleteId(null);
+                              onDeletePhoto?.(photo.id);
+                            }}
+                            className="min-h-9 flex-1 rounded bg-red-600 px-2 text-xs font-semibold text-white disabled:opacity-60"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
                         <button
                           type="button"
                           disabled={uploading}
-                          onClick={() => onSetPrimary?.(photo.id)}
-                          className="flex-1 rounded bg-white/90 px-1 py-1 text-[10px] font-semibold text-slate-800 hover:bg-white"
-                        >
-                          Set Profile
-                        </button>
-                      )}
-                      {photo.id !== 'primary' && photo.id !== 'legacy-primary' && (
-                        <button
-                          type="button"
-                          disabled={uploading}
-                          onClick={() => onDeletePhoto?.(photo.id)}
-                          className="rounded bg-red-600 px-1.5 py-1 text-white hover:bg-red-700"
+                          onClick={() => setConfirmDeleteId(photo.id)}
+                          className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white hover:bg-red-600 disabled:opacity-60"
                           title="Delete photo"
+                          aria-label="Delete photo"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
-                      )}
-                    </div>
+                        {!isPrimary && (
+                          <button
+                            type="button"
+                            disabled={uploading}
+                            onClick={() => onSetPrimary?.(photo.id)}
+                            className="absolute inset-x-1 bottom-1 min-h-8 rounded bg-white/95 px-1 text-xs font-semibold text-slate-800 shadow hover:bg-white disabled:opacity-60"
+                          >
+                            {uploading ? 'Saving...' : 'Set Profile'}
+                          </button>
+                        )}
+                      </>
+                    )
                   )}
                 </div>
               );
