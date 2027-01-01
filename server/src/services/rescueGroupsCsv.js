@@ -17,10 +17,11 @@ export const CSV_HEADERS = [
 export const SNAPSHOT_STATUSES = new Set(['Available for Adoption']);
 export const PENDING_OR_ADOPTED = new Set(['Adopted', 'Adoption Pending', 'Pending']);
 
+// RescueGroups import spec: every value in double quotes, and no raw line
+// breaks inside a value (use <br> instead).
 function csvEscape(value) {
-  const text = value == null ? '' : String(value);
-  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
+  const text = (value == null ? '' : String(value)).replace(/\r\n|\r|\n/g, '<br>');
+  return `"${text.replace(/"/g, '""')}"`;
 }
 
 function ageLabel(dateOfBirth) {

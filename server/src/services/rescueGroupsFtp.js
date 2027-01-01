@@ -16,7 +16,8 @@ export function getRescueGroupsFtpConfig() {
     port: Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : 21,
     secure: /^(1|true|yes)$/i.test(String(process.env.RG_FTP_SECURE || '')),
     fileName: process.env.RG_FTP_FILENAME?.trim() || 'animals.csv',
-    remoteDir: process.env.RG_FTP_REMOTE_DIR?.trim() || '',
+    // RescueGroups picks up import files from the "import" folder of the org FTP account.
+    remoteDir: process.env.RG_FTP_REMOTE_DIR?.trim() || 'import',
   };
 }
 

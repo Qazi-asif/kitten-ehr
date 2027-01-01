@@ -275,7 +275,7 @@ export async function reconcileListings() {
   while (true) {
     const response = await fetch(`${host}/public/orgs/${orgId}/animals/search/available/?limit=${pageLimit}&start=${offset}`, {
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: apiKey,
         'Content-Type': 'application/vnd.api+json',
       },
     });

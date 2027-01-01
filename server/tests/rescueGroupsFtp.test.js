@@ -20,6 +20,7 @@ describe('RescueGroups FTP config', () => {
     const config = getRescueGroupsFtpConfig();
     assert.equal(config.host, 'ftp.example.test');
     assert.equal(config.fileName, 'animals.csv');
+    assert.equal(config.remoteDir, 'import');
 
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];

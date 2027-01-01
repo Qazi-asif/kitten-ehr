@@ -54,8 +54,8 @@ describe('snapshot eligibility and CSV', () => {
     assert.equal(snapshot.rowCount, 2);
     assert.deepEqual(snapshot.ids, ['PT-000012', 'PT-000034']);
     assert.match(snapshot.csv, /^externalID,status,internalID/);
-    assert.match(snapshot.csv, /PT-000012,Available,12/);
-    assert.match(snapshot.csv, /PT-000034,Available,34/);
+    assert.match(snapshot.csv, /"PT-000012","Available","12"/);
+    assert.match(snapshot.csv, /"PT-000034","Available","34"/);
     assert.equal(snapshot.csv.includes('Skip'), false);
     assert.equal(CSV_HEADERS[0], 'externalID');
 
